@@ -1,190 +1,91 @@
-# 🛡️ Suspicious Activity Detection in Retail Environments
+# Suspicious Detection
 
-> surveillance system for detecting shoplifting indicators in retail CCTV footage using YOLO object detection, Pose Estimation, and BoT-SORT multi-object tracking.
+> An experimental computer vision workspace for object detection, pose-based cues and multi-object tracking in recorded video.
 
----
+**Status: Research prototype — work in progress.** The project explores detection and tracking pipelines using four independent modules. It starts with a small set of observable categories while the broader behaviour-analysis approach is still being evaluated.
 
-## 📌 Problem Statement
+Clothing, bags, ordinary phone movements and tracking IDs are **not evidence of suspicious intent or criminal activity**. Results can contain false positives and false negatives, and should only be used for authorized research footage and human review. This is not a production security system or a validated theft detector.
 
-Retail stores face significant losses due to shoplifting. Traditional CCTV monitoring relies entirely on human operators who cannot watch every camera feed simultaneously. This project aims to build an **intelligent video analytics system** that automatically detects suspicious behavioral indicators such as:
+## Features
 
-- Persons wearing **hoodies** (face concealment)
-- Detecting high-risk **bags and carriers** (backpacks/handbags) used for shoplifting
-- **Customer trajectory tracking** for movement analysis
-- **Action Recognition: Pocketing Items** (Proof-of-Concept for tracking items being hidden in pockets)
+| Module | Implementation |
+| --- | --- |
+| Person tracking | YOLO12n and BoT-SORT; displays track IDs across frames |
+| Bag detection | YOLO12n; COCO backpack, handbag and suitcase classes |
+| Phone pocketing | YOLO11s object detection, YOLO11n-Pose and an experimental wrist/hip proximity heuristic |
+| Hoodie detection | Custom YOLO weights for two training labels (Normal / Hoodie) |
 
----
+The Streamlit workspace supports module selection, video upload, annotated frame previews, progress feedback, downloadable output and review of previously processed clips. Modules run independently; the confidence slider applies to the tracking, bag and hoodie modules, while the phone module retains its original fixed thresholds.
 
-## 🏗️ System Architecture
+## Architecture
 
-The system is built around **four independent modules**, each targeting a specific shoplifting indicator:
+```mermaid
+flowchart LR
+  A[Video clip] --> B[Streamlit workspace]
+  B --> C[Selected module]
+  C --> D[YOLO / Pose / BoT-SORT]
+  D --> E[OpenCV annotations]
+  E --> F[Processed video download]
+  E --> G[Frame preview]
+```
+
+## Technology
+
+Python · Streamlit · Ultralytics YOLO · OpenCV · NumPy · BoT-SORT
+
+## Local setup
+
+Run from the repository root. Python 3.12 is recommended; a GPU is helpful for longer videos, but short CPU demonstrations are possible.
+
+```powershell
+git clone https://github.com/codepool1437/suspicious-activity-detection.git
+cd suspicious-activity-detection
+py -3.12 -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install -r requirements.txt
+python -m streamlit run frontend/app.py
+```
+
+If a virtual environment already works, reuse it instead of recreating it.
+
+Choose a module, upload a short authorized clip, select **Start analysis** and download the result. The pretrained YOLO12n, YOLO11s and YOLO11n-Pose weights may download on first use. The existing custom hoodie checkpoint is included at `Model/Hoodie-detection/weights/best.pt`.
+
+To review a previously processed video without inference, open **Review saved output** and upload an MP4/H.264 or WebM file. The processing module's original MP4V output may require a compatible local video player. See [deployment notes](DEPLOYMENT.md).
+
+## Repository layout
 
 ```text
-┌──────────────────────────────────────────────────────────────────────────┐
-│                          Streamlit Web Interface                         │
-│                     (Upload Video → View Detections)                     │
-├───────────────┬───────────────┬─────────────────────┬────────────────────┤
-│   Module 1    │   Module 2    │     Module 3        │      Module 4      │
-│   Hoodie      │ Bag Detection │     Tracking        │      Pocketing     │
-├───────────────┼───────────────┼─────────────────────┼────────────────────┤
-│ Custom YOLO12n│ YOLO12n       │ YOLO12n +           │ YOLO11s (Object) + │
-│ (best.pt)     │ (Object)      │ BoT-SORT (ReID)     │ YOLO11n-Pose       │
-└───────────────┴───────────────┴─────────────────────┴────────────────────┘
+frontend/
+  app.py                    # Streamlit UI and inference orchestration
+  workspace.css             # Workspace styling
+Model/Hoodie-detection/
+  data.yaml                 # Original dataset configuration and attribution
+  weights/best.pt           # Custom trained checkpoint
+  training_results/         # Original aggregate metrics, curves and training settings
+advanced_botsort.py         # Original standalone tracking experiment
+bags.py                     # Original standalone bag experiment
+hoodie_detection.py         # Original standalone hoodie experiment
+pocket_detection.py         # Original standalone phone/pose experiment
+custom_botsort.yaml         # Original tracker settings
+.streamlit/config.toml      # Streamlit theme and upload configuration
+requirements.txt           # Python dependencies
+packages.txt                # Cloud system dependencies
+DEPLOYMENT.md                # Local and hosted setup
 ```
 
----
+The standalone scripts are retained as research source material; they contain example local input paths and are not imported by the web application. Adapt those paths if running them separately. Pretrained downloads, sample footage, virtual environments and training montage images are intentionally excluded from the repository.
 
-## 🔍 Module Details
+## Training and evaluation
 
-### 1. Hoodie Detection (Custom Trained)
+The existing custom checkpoint, dataset metadata and aggregate training artifacts are retained for reproducibility. The dataset configuration records its Roboflow source and license. The retained training logs and plots document the original training run; they do not establish performance on new real-world footage.
 
-Detects persons wearing hoodies — a common face-concealment tactic during shoplifting.
+## Next steps
 
-| Detail | Value |
-|---|---|
-| **Base Model** | YOLOv12n (Nano) |
-| **Classes** | `Normal` (0), `Hoodie` (1) |
-| **Dataset** | 3,959 images (mined from UFC Crime Dataset) |
-| **Training** | 300 epochs, Kaggle GPU |
-| **Weights** | `Model/Hoodie-detection/weights/best.pt` |
+- Improve diversity and annotation consistency of training data.
+- Evaluate precision, recall, false positives and tracking stability on independent footage.
+- Investigate temporal behaviour-based cues rather than drawing conclusions from appearance alone.
+- Continue improving the interface and human review workflow.
 
-### 2. Receptacle (Bag) Detection
+## Deployment
 
-Detects common shoplifting receptacles to alert security to individuals carrying items capable of concealing large amounts of stolen goods.
-
-| Detail | Value |
-|---|---|
-| **Model**      | Pretrained YOLO12n |
-| **Target Classes**| COCO classes: `backpack` (24), `handbag` (26), `suitcase` (28) |
-| **Logic**      | Draws real-time bounding boxes and confidence scores around detected receptacles. |
-
-### 3. Customer Tracking (BoT-SORT)
-
-Tracks individual customers across frames with persistent IDs for movement analysis.
-
-| Detail | Value |
-|---|---|
-| **Tracker** | BoT-SORT with ReID |
-| **Track Buffer** | 120 frames (~4-5 sec memory on occlusion) |
-| **Target Class** | `person` (COCO class 0) |
-
-### 4. Action Recognition: Item Pocketing (Proof-of-Concept)
-
-Fuses Object Detection and Pose Estimation to detect the action of hiding an item in a pocket. 
-*Note: We utilize Cell Phones as our Proof-of-Concept (PoC) target because training a custom model for thousands of unique retail items (e.g., cosmetics, snacks) requires massive proprietary datasets. This module proves the tracking logic is scalable to any store's custom item weights.*
-
-| Detail | Value |
-|---|---|
-| **Pose Model** | YOLO11n-Pose (Tracks Wrist & Hip Keypoints) |
-| **Object Model**| YOLO11s (Tracks Cell Phones with high sensitivity `conf=0.15`) |
-| **Logic**      | Tracks if wrist overlaps with object, retains 60-frame memory, triggers if wrist enters pocket area. |
-
----
-
-## 📁 Project Structure
-
-```text
-industry_project/
-│
-├── Model/
-│   └── Hoodie-detection/
-│       ├── weights/
-│       │   └── best.pt              # Custom trained hoodie detection weights
-│       ├── training_results/        # PR curves, confusion matrix, training logs
-│       └── data.yaml                # Dataset configuration
-│
-├── frontend/
-│   └── app.py                      # Streamlit web interface
-│
-├── hoodie_detection.py             # Standalone hoodie detection script
-├── bags.py                         # Bag/Receptacle detection script
-├── advanced_botsort.py             # Standalone customer tracking script
-├── pocket_detection.py             # Dual-model item pocketing detection
-├── custom_botsort.yaml             # BoT-SORT tracker configuration
-│
-├── requirements.txt
-├── .gitignore
-└── README.md
-```
-
----
-
-## ⚙️ Setup & Installation
-
-### Prerequisites
-
-- Python 3.9+
-- CUDA-compatible GPU (recommended, CPU fallback supported)
-
-### Installation
-
-```bash
-# Clone the repository
-git clone <repository-url>
-cd industry_project
-
-# Create virtual environment
-python -m venv .venv
-
-# Activate virtual environment (Windows)
-.venv\Scripts\activate
-
-# Install dependencies
-pip install -r requirements.txt
-```
-
----
-
-## 🚀 Usage
-
-### Option 1: Streamlit Web Interface
-
-```bash
-cd frontend
-streamlit run app.py
-```
-
-This opens a browser UI where you can:
-1. Select a detection module from the sidebar
-2. Adjust the confidence threshold
-3. Upload a video file
-4. View real-time detection results
-5. Download the processed output video
-
-### Option 2: Standalone Scripts
-
-Run individual detection modules directly from the command line:
-
-```bash
-# Hoodie Detection
-python hoodie_detection.py
-
-# Bag/Receptacle Detection
-python bags.py
-
-# Customer Tracking (BoT-SORT)
-python advanced_botsort.py
-
-# Item Pocketing Action Recognition
-python pocket_detection.py
-```
-
----
-
-## 🛠️ Tech Stack
-
-| Component | Technology |
-|---|---|
-| Object Detection | Ultralytics YOLO (v11/v12) |
-| Pose Estimation | Ultralytics YOLO-Pose |
-| Multi-Object Tracking | BoT-SORT with ReID |
-| Video Processing | OpenCV |
-| Web Interface | Streamlit |
-| Language | Python 3.x |
-
----
-
-## 👥 Team
-
-**TCS Industry Project** — Suspicious Activity Detection  
-Third Year, College Industry Project
+See [DEPLOYMENT.md](DEPLOYMENT.md) for Streamlit Community Cloud setup and limitations. Video inference is computationally intensive and public cloud processing occurs on the server, not on a visitor's device.
