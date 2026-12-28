@@ -1,29 +1,50 @@
-# Virtual Environments
+# Virtual environments and Python caches
 .venv/
-env/
 venv/
+env/
 __pycache__/
-*.pyc
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
 
-# Heavy Weights (Do not push to github!)
+# Local environment and credentials
+.env
+.env.*
+!.env.example
+.streamlit/secrets.toml
+
+# Local development tools
+.github/modernize/
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Downloaded / generated model artifacts
 *.pt
 *.engine
 *.onnx
-
-# Allow custom trained Hoodie weights to be uploaded
 !Model/Hoodie-detection/weights/best.pt
 
-# Datasets and Video Outputs
+# Local footage, datasets, and output
+*.mp4
+*.avi
+*.mov
+*.mkv
+*.webm
 shoplifting_Videos/
 test_videos/
 output_botsort/
 output_videos/
-error.txt
-kaggle_model_final/
 shoplifting/
 Hoodie-Detection-1/
+kaggle_model_final/
+runs/
+error.txt
+*.log
+Model/Hoodie-detection/training_results/*.jpg
 
-# OS generated files
-.DS_Store
-Thumbs.db
-
+# Local presentation / ZIP artifacts
+*.pptx
+*.zip
